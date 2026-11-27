@@ -29,6 +29,20 @@ public record ConfigOption(String name,
         return Math.max(min, Math.min(max, value));
     }
 
+    /** 显示值（tick 类参数自动换算成秒喵） */
+    public double toDisplay(double v) {
+        return dev.aam.flight.AamConfig.toDisplay(name, v);
+    }
+
+    /** 显示值 → 内部值喵 */
+    public double fromDisplay(double v) {
+        return dev.aam.flight.AamConfig.fromDisplay(name, v);
+    }
+
+    /** 按「显示单位」格式化喵 */
+    public String formatDisplay(double v) {
+        return format(toDisplay(v));
+    }
     /** 整数选项就显示成整数喵 */
     public String format(double value) {
         return (value == Math.floor(value)) ? String.valueOf((long) value) : String.valueOf(value);

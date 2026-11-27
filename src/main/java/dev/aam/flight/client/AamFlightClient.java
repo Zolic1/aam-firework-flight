@@ -17,6 +17,8 @@ import org.lwjgl.glfw.GLFW;
 public class AamFlightClient implements ClientModInitializer {
 
     public static volatile RadarPayload LATEST = null;
+    /** 最新 G 力数据喵 */
+    public static volatile dev.aam.flight.net.OverloadPayload OVERLOAD = null;
     private static boolean LAST_FIRING = false;
 
     public static final KeyMapping RELEASE_LOCK = new KeyMapping(
@@ -29,11 +31,16 @@ public class AamFlightClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
         EntityRendererRegistry.register(ModEntities.AAM_MISSILE, AamMissileRenderer::new);
+        EntityRendererRegistry.register(ModEntities.AUTO_TURRET,
+                ctx -> new net.minecraft.client.renderer.entity.ThrownItemRenderer<dev.aam.flight.turret.AutoTurret>(ctx, 1.0f, true));
 
         KeyBindingHelper.registerKeyBinding(RELEASE_LOCK);
         net.minecraft.client.gui.screens.MenuScreens.register(
                 dev.aam.flight.bench.ModBlocks.TUNING_MENU,
                 dev.aam.flight.bench.TuningScreen::new);   // 调参工作台界面喵
+
+        ClientPlayNetworking.registerGlobalReceiver(dev.aam.flight.net.OverloadPayload.TYPE, (payload, context) ->
+                context.client().execute(() -> OVERLOAD = payload));
 
         ClientPlayNetworking.registerGlobalReceiver(RadarPayload.TYPE, (payload, context) ->
                 context.client().execute(() -> LATEST = payload));

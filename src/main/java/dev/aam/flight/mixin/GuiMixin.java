@@ -397,31 +397,94 @@ public class GuiMixin {
      *  - 半径被夹在 [RP_MIN, RP_MAX] 之间，绝不会画进内圈喵
      */
     private static void blipArc(GuiGraphics g, int cx, int cy, double r, float bearing, int color) {
-        double halfSpan = 10.0;         // 弧段张角（±10°）喵
-        double rIn = r - 2.6;           // 环带内径（加粗喵）
-        double rOut = r + 2.6;          // 环带外径（加粗喵）
-        int R = (int) Math.ceil(rOut) + 1;
-
-        // 逐行扫描：算出该行在环带内的水平区间，再按角度裁剪喵
-        for (int dy = -R; dy <= R; dy++) {
-            double y = dy;
-            double o2 = rOut * rOut - y * y;
-            if (o2 <= 0) continue;
-            int xo = (int) Math.floor(Math.sqrt(o2));
-            double i2 = rIn * rIn - y * y;
-            int xi = i2 > 0 ? (int) Math.ceil(Math.sqrt(i2)) : 0;
-
-            for (int dx = -xo; dx <= xo; dx++) {
-                if (Math.abs(dx) < xi) continue;               // 环带中间是空的喵
-                // 判断该点角度是否落在 bearing ± halfSpan 内喵
-                double ang = Math.toDegrees(Math.atan2(dx, -y));
-                double diff = ((ang - bearing + 540.0) % 360.0) - 180.0;
-                if (Math.abs(diff) > halfSpan) continue;
-                g.fill(cx + dx, cy + dy, cx + dx + 1, cy + dy + 1, color);
-            }
+        // 按「角度」画弧段（每帧只画 ~14 个 5×5 方块喵），比逐像素快几百倍喵
+        double halfSpan = 10.0;
+        double step = 1.6;
+        for (double a = -halfSpan; a <= halfSpan; a += step) {
+            double rad = Math.toRadians(bearing + a);
+            int x = (int) Math.round(cx + Math.sin(rad) * r);
+            int y = (int) Math.round(cy - Math.cos(rad) * r);
+            g.fill(x - 2, y - 2, x + 3, y + 3, color);
         }
     }
 
+    @Inject(method = "render(Lnet/minecraft/client/gui/GuiGraphics;Lnet/minecraft/client/DeltaTracker;)V", at = @At("TAIL"))
+    private void aam$armorHud(GuiGraphics g, DeltaTracker delta, CallbackInfo ci) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null || mc.level == null) return;
+        if (mc.options.hideGui) return;
+        overloadHud(g, mc);
+        armorHud(g, mc);
+    }
+    /** G 力过载 HUD 喵：文字 + 黑视特效喵 */
+    private static void overloadHud(GuiGraphics g, net.minecraft.client.Minecraft mc) {
+        var data = dev.aam.flight.client.AamFlightClient.OVERLOAD;
+        if (data == null) return;
+
+        int cx = g.guiWidth() / 2;
+        int cy = g.guiHeight() / 2;
+
+        float gForce = data.g();
+        if (gForce > 4.0f) {
+            String text = net.minecraft.network.chat.Component.translatable(
+                    gForce > 10.0f ? "aamflight.hud.overload_extreme" : "aamflight.hud.overload",
+                    String.format("%.1f", gForce)).getString();
+            int color = gForce > 10.0f ? 0xFFFF3B30 : 0xFFFFD23B;
+            int w = mc.font.width(text);
+            g.drawString(mc.font, text, cx - w / 2, cy - 70, color, true);
+        }
+
+        // 黑视：四周渐暗（load > 350 开始喵）
+        float load = data.load();
+        if (load > 250.0f) {
+            float t = Math.min(1.0f, (load - 250.0f) / 400.0f);
+            int alpha = (int) (t * 200);
+            int edge = (int) (14 + t * 40);
+            int color = (alpha << 24);
+            g.fill(0, 0, g.guiWidth(), edge, color);
+            g.fill(0, g.guiHeight() - edge, g.guiWidth(), g.guiHeight(), color);
+            g.fill(0, edge, edge, g.guiHeight() - edge, color);
+            g.fill(g.guiWidth() - edge, edge, g.guiWidth(), g.guiHeight() - edge, color);
+        }
+    }
+    /** 右下角：四件护甲寿命 + 总减伤喵 */
+    private static void armorHud(GuiGraphics g, net.minecraft.client.Minecraft mc) {
+        var player = mc.player;
+        if (player == null) return;
+        var slots = new net.minecraft.world.entity.EquipmentSlot[]{
+                net.minecraft.world.entity.EquipmentSlot.HEAD,
+                net.minecraft.world.entity.EquipmentSlot.CHEST,
+                net.minecraft.world.entity.EquipmentSlot.LEGS,
+                net.minecraft.world.entity.EquipmentSlot.FEET};
+        String[] names = {
+                net.minecraft.network.chat.Component.translatable("aamflight.armor.helmet").getString(),
+                net.minecraft.network.chat.Component.translatable("aamflight.armor.chest").getString(),
+                net.minecraft.network.chat.Component.translatable("aamflight.armor.legs").getString(),
+                net.minecraft.network.chat.Component.translatable("aamflight.armor.boots").getString()};
+        java.util.List<String> lines = new java.util.ArrayList<>();
+        boolean any = false;
+        for (int i = 0; i < slots.length; i++) {
+            var st = player.getItemBySlot(slots[i]);
+            if (!dev.aam.flight.armor.ArmorDurability.supported(st)) continue;
+            any = true;
+            lines.add(String.format("%s %s/%s", names[i],
+                    (long) dev.aam.flight.armor.ArmorDurability.current(st),
+                    (long) dev.aam.flight.armor.ArmorDurability.max(st)));
+        }
+        if (!any) return;
+        double pct = dev.aam.flight.armor.ArmorDurability.reductionPercent(player);
+        lines.add(net.minecraft.network.chat.Component.translatable(
+                "aamflight.hud.armor_total", String.format("%.2f", pct)).getString());
+
+        int width = g.guiWidth();
+        int height = g.guiHeight();
+        int y = height - 14 - lines.size() * 10;
+        for (String line : lines) {
+            int w = mc.font.width(line);
+            g.drawString(mc.font, line, width - w - 6, y, 0xFFA8E0FF, true);
+            y += 10;
+        }
+    }
     private static void ringLine(GuiGraphics g, int cx, int cy, double r, int color) {
         ringLine(g, cx, cy, r, 1.0, color);
     }

@@ -44,6 +44,8 @@ public class AamFlightMod implements ModInitializer {
                 Component.literal("SSUDC 数据包"),
                 net.fabricmc.fabric.api.resource.ResourcePackActivationType.NORMAL);
         // ==================== 调参工作台网络包喵 ====================
+        net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry.playS2C()
+                .register(dev.aam.flight.net.OverloadPayload.TYPE, dev.aam.flight.net.OverloadPayload.CODEC);
         net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry.playC2S()
                 .register(dev.aam.flight.bench.TuneApplyPayload.TYPE, dev.aam.flight.bench.TuneApplyPayload.CODEC);
         net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking.registerGlobalReceiver(
@@ -52,6 +54,36 @@ public class AamFlightMod implements ModInitializer {
                     if (!(player.containerMenu instanceof dev.aam.flight.bench.TuningMenu menu)) return;
                     ItemStack gun = menu.gun();
                     if (gun.isEmpty()) return;
+
+                    // ==================== 生存消耗（创造免费喵） ====================
+                    if (!player.isCreative() && !payload.reset()) {
+                        double ironNeed = 0.0;
+                        double powderNeed = 0.0;
+                        for (int i = 0; i < payload.names().size(); i++) {
+                            String name = payload.names().get(i);
+                            double target = payload.values().get(i);
+                            if (!Double.isFinite(target)) continue;
+                            double old = dev.aam.flight.item.ItemStats.effective(gun, name);
+                            double delta = target - old;
+                            if (delta <= 0.0) continue;
+                            ironNeed += delta;             // 每 +1 数值 → 1 铁喵
+                            powderNeed += delta * 0.5;      // 每 +2 数值 → 1 火药喵
+                        }
+                        int needIron = (int) Math.ceil(ironNeed);
+                        int needPowder = (int) Math.ceil(powderNeed);
+                        if (needIron > 0 || needPowder > 0) {
+                            if (menu.iron().getCount() < needIron || menu.powder().getCount() < needPowder) {
+                                player.displayClientMessage(net.minecraft.network.chat.Component.literal(
+                                        "§c材料不足喵：需要铁 " + needIron + " / 火药 " + needPowder), true);
+                                return;
+                            }
+                            menu.iron().shrink(needIron);
+                            menu.powder().shrink(needPowder);
+                            player.displayClientMessage(net.minecraft.network.chat.Component.literal(
+                                    "§a已消耗铁 " + needIron + " / 火药 " + needPowder + " 喵"), true);
+                        }
+                    }
+
                     if (payload.reset()) {
                         dev.aam.flight.item.ItemStats.clearAll(gun);
                     } else {
@@ -59,7 +91,10 @@ public class AamFlightMod implements ModInitializer {
                             String name = payload.names().get(i);
                             var opt = AamConfig.option(name);
                             if (opt == null) continue;
-                            dev.aam.flight.item.ItemStats.setBase(gun, name, opt.clamp(payload.values().get(i)));
+                            double v = payload.values().get(i);
+                            if (!Double.isFinite(v)) continue;
+                            v = Math.max(-1.0E9, Math.min(1.0E9, v));
+                            dev.aam.flight.item.ItemStats.setBase(gun, name, v);
                         }
                     }
                     dev.aam.flight.item.ItemStats.rebuildLore(gun);
@@ -116,6 +151,10 @@ public class AamFlightMod implements ModInitializer {
 
         // 子弹推进喵
         net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents.END_SERVER_TICK.register(server -> BulletManager.tickAll());
+        net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents.END_SERVER_TICK.register(dev.aam.flight.armor.ArmorRepairKit::tick);   // 装甲维修推进喵
+        net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents.END_SERVER_TICK.register(server -> {
+            for (var p : server.getPlayerList().getPlayers()) dev.aam.flight.Overload.tick(p);
+        });
         PayloadTypeRegistry.playS2C().register(RadarPayload.TYPE, RadarPayload.CODEC);
 
         CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) -> {

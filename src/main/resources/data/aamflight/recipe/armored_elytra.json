@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "E": "minecraft:elytra",
+    "D": "minecraft:diamond_block",
+    "I": "minecraft:iron_ingot"
+  },
+  "pattern": [
+    "I I",
+    "DED",
+    "I I"
+  ],
+  "result": {
+    "id": "aamflight:armored_elytra",
+    "count": 1
+  }
+}

@@ -26,6 +26,18 @@ public final class ModEntities {
                     .build(MISSILE_KEY)
     );
 
+    public static final ResourceKey<EntityType<?>> TURRET_KEY =
+            ResourceKey.create(Registries.ENTITY_TYPE,
+                    Identifier.fromNamespaceAndPath("aamflight", "auto_turret"));
+
+    public static final EntityType<dev.aam.flight.turret.AutoTurret> AUTO_TURRET = Registry.register(
+            BuiltInRegistries.ENTITY_TYPE, TURRET_KEY,
+            EntityType.Builder.<dev.aam.flight.turret.AutoTurret>of(
+                            dev.aam.flight.turret.AutoTurret::new, MobCategory.MISC)
+                    .sized(1.0f, 1.6f)
+                    .clientTrackingRange(64)
+                    .updateInterval(2)
+                    .build(TURRET_KEY));
     private ModEntities() {}
 
     public static void init() {

@@ -1,0 +1,35 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "I": "minecraft:iron_ingot",
+    "G": "minecraft:gunpowder",
+    "R": "minecraft:redstone",
+    "P": "minecraft:iron_block"
+  },
+  "pattern": [
+    "IGI",
+    "IRI",
+    " P "
+  ],
+  "result": {
+    "id": "aamflight:lmg_gun",
+    "count": 1,
+    "components": {
+      "minecraft:item_model": "aamflight:rocket_launcher_3d",
+      "minecraft:item_name": {
+        "translate": "aamflight.gun.rocket_launcher"
+      },
+      "minecraft:custom_data": {
+        "b_lmg_type": 3.0,
+        "b_rsalvo": 1.0,
+        "b_lmg_rps": 1.5,
+        "b_lmg_mag": 4,
+        "b_lmg_reload": 60,
+        "b_mspeed": 9.0,
+        "b_mpower": 8.0,
+        "b_mfuse": 2.5
+      }
+    }
+  }
+}

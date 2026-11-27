@@ -42,6 +42,13 @@ public class AamMissile extends AbstractArrow implements net.minecraft.world.ent
     private double pMaxSpeed = AamConfig.missileMaxSpeed;
     private double pStartSpeed = AamConfig.missileStartSpeed;
     private double pAccelTicks = AamConfig.missileAccelTicks;
+    private double pAccel1 = AamConfig.missileAccel1;
+    private double pAccel2 = AamConfig.missileAccel2;
+    private double pAccel3 = AamConfig.missileAccel3;
+    private double pAccel4 = AamConfig.missileAccel4;
+    private double pAccel5 = AamConfig.missileAccel5;
+    private double pMaxHeight = AamConfig.missileMaxHeight;
+    private double baseY = Double.NaN;
     private double pSeekDelay = AamConfig.missileSeekDelay;
     private double pTurnBlend = AamConfig.missileTurnBlend;
     private double pLead = AamConfig.missileLead;
@@ -58,6 +65,12 @@ public class AamMissile extends AbstractArrow implements net.minecraft.world.ent
         pMaxSpeed = dev.aam.flight.item.ItemStats.effective(stack, "mspeed");
         pStartSpeed = dev.aam.flight.item.ItemStats.effective(stack, "mstart");
         pAccelTicks = dev.aam.flight.item.ItemStats.effective(stack, "maccelt");
+        pAccel1 = dev.aam.flight.item.ItemStats.effective(stack, "macc1");
+        pAccel2 = dev.aam.flight.item.ItemStats.effective(stack, "macc2");
+        pAccel3 = dev.aam.flight.item.ItemStats.effective(stack, "macc3");
+        pAccel4 = dev.aam.flight.item.ItemStats.effective(stack, "macc4");
+        pAccel5 = dev.aam.flight.item.ItemStats.effective(stack, "macc5");
+        pMaxHeight = dev.aam.flight.item.ItemStats.effective(stack, "mheight");
         pSeekDelay = dev.aam.flight.item.ItemStats.effective(stack, "mseekdelay");
         pTurnBlend = dev.aam.flight.item.ItemStats.effective(stack, "mturn");
         pLead = dev.aam.flight.item.ItemStats.effective(stack, "mlead");
@@ -89,6 +102,11 @@ public class AamMissile extends AbstractArrow implements net.minecraft.world.ent
     private boolean targetIsMissile = false;   // 我的目标是不是导弹喵
     /** 火箭弹：无制导，直线飞喵 */
     public boolean unguided = false;
+    /** 榴弹：手动施加弹道重力喵 */
+    public boolean ballistic = false;
+    /** 电磁动能弹：命中只破坏 1 个方块喵（不吃爆炸威力喵） */
+    public boolean kineticBreak = false;
+    private double gravityVel = 0.0;
     private AamMissile targetMissileRef = null;   // 我锁定的那枚导弹喵
 
     /** 这枚导弹是不是正锁着某个实体喵 */
@@ -280,17 +298,22 @@ public class AamMissile extends AbstractArrow implements net.minecraft.world.ent
             }
         }
 
-        // 三段加速：0~2.45s → 80/s，2.45~7.45s → 120/s，7.45~15.45s → 最高速喵
-        double newSpeed;
-        int tt = this.tickCount;
-        if (tt <= 49) {
-            newSpeed = pStartSpeed + (4.0 - pStartSpeed) * (tt / 49.0);
-        } else if (tt <= 149) {
-            newSpeed = 4.0 + (6.0 - 4.0) * ((tt - 49) / 100.0);
-        } else {
-            newSpeed = 6.0 + (pMaxSpeed - 6.0) * Math.min(1.0, (tt - 149) / 160.0);
-        }
+        // 五段加速喵：前 1/3 走 I~IV 段，中间 1/3 走 V 段，最后 1/3 保持最高速喵
+        double newSpeed = speedAtTick(this.tickCount);
         Vec3 step = dir.scale(newSpeed);
+        if (ballistic) {
+            gravityVel -= 0.045;
+            step = step.add(0.0, gravityVel, 0.0);
+        }
+
+        // 最大高度限制喵（0 = 不限喵）
+        if (Double.isNaN(baseY)) baseY = this.getY();
+        if (pMaxHeight > 0.0) {
+            double ceiling = baseY + pMaxHeight;
+            if (this.getY() + step.y > ceiling) {
+                step = new Vec3(step.x, Math.max(0.0, ceiling - this.getY()), step.z);
+            }
+        }
 
         // ---- 方块碰撞：自己扫射线喵 ----
         Vec3 from = this.position();
@@ -298,6 +321,11 @@ public class AamMissile extends AbstractArrow implements net.minecraft.world.ent
         BlockHitResult blockHit = serverLevel.clip(new ClipContext(from, to,
                 ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, this));
         if (blockHit.getType() == HitResult.Type.BLOCK) {
+            if (kineticBreak) {
+                serverLevel.destroyBlock(blockHit.getBlockPos(), true);   // 只破坏命中的那 1 格喵
+                this.discard();
+                return;
+            }
             explodeAndDie();
             return;
         }
@@ -352,6 +380,30 @@ public class AamMissile extends AbstractArrow implements net.minecraft.world.ent
     }
 
     /** 提前量：预测目标未来位置喵 */
+    /** 五段加速曲线喵：t 为发射后 tick 数喵 */
+    private double speedAtTick(int t) {
+        double total = Math.max(1.0, pAccelTicks);
+        double third = total / 3.0;
+        double seg = third / 4.0;          // I~IV 段各占 firstThird 的 1/4 喵
+        double speed = pStartSpeed;
+
+        speed += pAccel1 * Math.max(0.0, Math.min(seg, t));
+        if (t < seg) return clampSpeed(speed);
+        speed += pAccel2 * Math.max(0.0, Math.min(seg, t - seg));
+        if (t < 2 * seg) return clampSpeed(speed);
+        speed += pAccel3 * Math.max(0.0, Math.min(seg, t - 2 * seg));
+        if (t < 3 * seg) return clampSpeed(speed);
+        speed += pAccel4 * Math.max(0.0, Math.min(seg, t - 3 * seg));
+        if (t < 4 * seg) return clampSpeed(speed);
+        // 第 V 段喵（中间 1/3）
+        speed += pAccel5 * Math.max(0.0, Math.min(third, t - third));
+        // 最后 1/3 保持最高速喵
+        return clampSpeed(speed);
+    }
+
+    private double clampSpeed(double s) {
+        return Math.min(pMaxSpeed, Math.max(pStartSpeed, s));
+    }
     private Vec3 leadPoint(Entity target, double speed) {
         Vec3 tpos = target.getBoundingBox().getCenter();
         double dist = tpos.distanceTo(this.position());

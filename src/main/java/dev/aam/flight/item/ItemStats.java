@@ -161,8 +161,27 @@ public final class ItemStats {
         NAMES.put("lmg_spread", "弹道偏移");
         NAMES.put("lmg_pellets", "弹丸数");
         NAMES.put("lmg_rate", "冷却");
+        NAMES.put("lmg_tracer", "曳光间隔");
+        NAMES.put("lmg_type", "枪械类型");
+        NAMES.put("lmg_def", "自卫模式");
+        NAMES.put("lmg_bullet_type", "弹种");
+        NAMES.put("lmg_freeze", "冰冻时长");
+        NAMES.put("lmg_poison", "中毒时长");
+        NAMES.put("lmg_chain", "连锁闪电");
+        NAMES.put("lmg_chain_n", "连锁数量");
+        NAMES.put("lmg_boom", "爆炸当量");
+        NAMES.put("lmg_homing", "追踪弹");
+        NAMES.put("lmg_lockout", "锁定冷却");
+        NAMES.put("lmg_kb", "击退");
+        NAMES.put("lmg_bars", "状态条长度");
         NAMES.put("msalvo", "导弹齐射数");
         NAMES.put("rsalvo", "火箭齐射数");
+        NAMES.put("macc1", "I 段加速度");
+        NAMES.put("macc2", "II 段加速度");
+        NAMES.put("macc3", "III 段加速度");
+        NAMES.put("macc4", "IV 段加速度");
+        NAMES.put("macc5", "V 段加速度");
+        NAMES.put("mheight", "最大高度");
         NAMES.put("speed", "推进速度");
         NAMES.put("thruster_accel", "推进加速");
         NAMES.put("mpower", "爆炸当量");
@@ -187,8 +206,22 @@ public final class ItemStats {
         return NAMES.getOrDefault(option, option);
     }
 
+    /** 客户端用：优先语言文件，其次内置中文名喵 */
+    public static String displayNameClient(String option) {
+        String key = "aamflight.param." + option;
+        String s = net.minecraft.network.chat.Component.translatable(key).getString();
+        if (s == null || s.isBlank() || s.equals(key)) return displayName(option);
+        return s;
+    }
+
     /** 重建 lore：无斜体、带颜色、格式 ===属性=== / [ID] ±xxx 属性名 喵 */
     public static void rebuildLore(ItemStack stack) {
+        // 枪械专用 lore 喵：[类型] / 伤害 / 其它基础属性喵
+        if (dev.aam.flight.gun.LmgGun.isGun(null, stack)) {
+            rebuildGunLore(stack);
+            return;
+        }
+
         CompoundTag t = tag(stack);
 
         List<String> options = new ArrayList<>();
@@ -211,6 +244,7 @@ public final class ItemStats {
         lines.add(plain("===属性===", ChatFormatting.DARK_GRAY));
 
         for (String option : options) {
+            if (!dev.aam.flight.AamConfig.isKeyParam(option)) continue;   // lore 只展示关键参数喵
             if (hasBaseDirect(t, option)) {
                 double baseVal = num(t, "b_" + option);
                 lines.add(line("基础", baseVal, displayName(option)));
@@ -223,6 +257,54 @@ public final class ItemStats {
         stack.set(DataComponents.LORE, new ItemLore(lines));
     }
 
+    /** 枪械 lore 喵：[武器类型] + 伤害 + 基础属性喵 */
+    private static void rebuildGunLore(ItemStack stack) {
+        int type = dev.aam.flight.gun.LmgGun.gunType(stack);
+        var choices = dev.aam.flight.AamConfig.enumChoices("lmg_type");
+        String typeName = (type >= 0 && type < choices.size()) ? choices.get(type) : "子弹";
+
+        List<Component> lines = new ArrayList<>();
+        lines.add(net.minecraft.network.chat.Component.literal("[" + typeName + "]")
+                .withStyle(s -> s.withColor(net.minecraft.ChatFormatting.AQUA).withItalic(false)));
+
+        double dmg = effective(stack, "lmg_dmg");
+        if (dmg > 0.0) {
+            lines.add(attr("伤害", dmg));
+        }
+        if (type == 0 || type == 1 || type == 6) {
+            lines.add(attr("射速", effective(stack, "lmg_rps")));
+            lines.add(attr("弹夹容量", effectiveInt(stack, "lmg_mag")));
+            lines.add(attr("子弹速度", effective(stack, "lmg_bspeed")));
+            double boom = effective(stack, "lmg_boom");
+            if (boom > 0.0) lines.add(attr("爆炸当量", boom));
+        } else {
+            lines.add(attr("最大速度", effective(stack, "mspeed")));
+            lines.add(attr("爆炸当量", effective(stack, "mpower")));
+            lines.add(attr("引信半径", effective(stack, "mfuse")));
+        }
+
+        // 物品自己改过的属性，全部展示喵
+        java.util.Set<String> shown = new java.util.HashSet<>(java.util.List.of(
+                "lmg_type", "lmg_dmg", "lmg_rps", "lmg_mag", "lmg_bspeed", "lmg_boom",
+                "mspeed", "mpower", "mfuse", "msalvo", "rsalvo"));
+        CompoundTag t = tag(stack);
+        for (String key : t.keySet()) {
+            if (!key.startsWith("b_")) continue;
+            String opt = key.substring(2);
+            if (shown.contains(opt)) continue;
+            shown.add(opt);
+            lines.add(attr(displayName(opt), num(t, key)));
+        }
+
+        stack.set(net.minecraft.core.component.DataComponents.LORE,
+                new net.minecraft.world.item.component.ItemLore(lines));
+    }
+
+    private static Component attr(String name, double value) {
+        return net.minecraft.network.chat.Component.literal(
+                String.format("%s %s", name, trim(value)))
+                .withStyle(s -> s.withColor(net.minecraft.ChatFormatting.GRAY).withItalic(false));
+    }
     /** 数值读取容错：double / int 都能读喵 */
     private static double num(CompoundTag t, String key) {
         var d = t.getDouble(key);

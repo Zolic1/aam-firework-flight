@@ -97,17 +97,17 @@ public final class ConfigCommand {
         // /aam <选项> → 查看全局值喵
         node.executes(ctx -> {
             ctx.getSource().sendSuccess(() -> Component.literal(
-                    "[AAM] " + option.name() + " 全局 = " + option.format(option.get())), false);
+                    "[AAM] " + option.name() + " 全局 = " + option.formatDisplay(option.get())), false);
             return 1;
         });
 
         // /aam <选项> <数值> → 设置全局值喵
         node.then(valueArgument(option)
                 .executes(ctx -> {
-                    option.set(DoubleArgumentType.getDouble(ctx, "value"));
+                    option.set(option.fromDisplay(DoubleArgumentType.getDouble(ctx, "value")));
                     ConfigStore.save();
                     ctx.getSource().sendSuccess(() -> Component.literal(
-                            "[AAM] " + option.name() + " 全局 = " + option.format(option.get())), true);
+                            "[AAM] " + option.name() + " 全局 = " + option.formatDisplay(option.get())), true);
                     return 1;
                 }));
 
@@ -119,7 +119,7 @@ public final class ConfigCommand {
                 .then(Commands.argument("targets", EntityArgument.entities())
                         .executes(ctx -> forHeldGun(ctx, stack -> ctx.getSource().sendSuccess(
                                 () -> Component.literal("[AAM] 物品 " + option.name() + " = "
-                                        + option.format(ItemStats.effective(stack, option.name()))), false), null))));
+                                        + option.formatDisplay(ItemStats.effective(stack, option.name()))), false), null))));
 
         // /aam <选项> clear <目标> → 清空覆盖喵
         node.then(Commands.literal("clear")
@@ -135,7 +135,7 @@ public final class ConfigCommand {
                 ConfigStore.save();
             }
             ctx.getSource().sendSuccess(() -> Component.literal(
-                    "[AAM] " + option.name() + " 全局已恢复默认 = " + option.format(option.get())), true);
+                    "[AAM] " + option.name() + " 全局已恢复默认 = " + option.formatDisplay(option.get())), true);
             return 1;
         }));
 
@@ -150,23 +150,23 @@ public final class ConfigCommand {
                 .then(Commands.argument("targets", EntityArgument.entities())
                         .then(valueArgument(option).executes(ctx -> forHeldGun(ctx,
                                 stack -> ItemStats.setBase(stack, option.name(),
-                                        DoubleArgumentType.getDouble(ctx, "value")),
-                                "base 设为 " + option.format(DoubleArgumentType.getDouble(ctx, "value")))))));
+                                        option.fromDisplay(DoubleArgumentType.getDouble(ctx, "value"))),
+                                "base 设为 " + option.formatDisplay(DoubleArgumentType.getDouble(ctx, "value")))))));
 
         base.then(Commands.literal("add")
                 .then(Commands.argument("targets", EntityArgument.entities())
                         .then(valueArgument(option).executes(ctx -> forHeldGun(ctx,
                                 stack -> ItemStats.setBase(stack, option.name(),
                                         ItemStats.getBase(stack, option.name())
-                                                + DoubleArgumentType.getDouble(ctx, "value")),
-                                "base 叠加 " + option.format(DoubleArgumentType.getDouble(ctx, "value")))))));
+                                                + option.fromDisplay(DoubleArgumentType.getDouble(ctx, "value"))),
+                                "base 叠加 " + option.formatDisplay(DoubleArgumentType.getDouble(ctx, "value")))))));
 
         base.then(Commands.literal("get")
                 .then(Commands.argument("targets", EntityArgument.entities())
                         .executes(ctx -> forHeldGun(ctx, stack -> {
                             double v = ItemStats.getBase(stack, option.name());
                             ctx.getSource().sendSuccess(() -> Component.literal(
-                                    "[AAM] 物品 " + option.name() + " base = " + option.format(v)
+                                    "[AAM] 物品 " + option.name() + " base = " + option.formatDisplay(v)
                                             + (ItemStats.hasBase(stack, option.name()) ? "" : "（用全局值喵）")), false);
                         }, null))));
 
@@ -188,7 +188,7 @@ public final class ConfigCommand {
                                 .then(Commands.argument("value", DoubleArgumentType.doubleArg(-100000, 100000))
                                         .executes(ctx -> {
                                             String id = StringArgumentType.getString(ctx, "id");
-                                            double val = DoubleArgumentType.getDouble(ctx, "value");
+                                            double val = option.fromDisplay(DoubleArgumentType.getDouble(ctx, "value"));
                                             return forHeldGun(ctx, stack -> {
                                                 if (option.exclusive()) {
                                                     ItemStats.clearAttrs(stack, option.name());   // 互斥：先清掉其它 id 喵
@@ -203,7 +203,7 @@ public final class ConfigCommand {
                                 .then(Commands.argument("value", DoubleArgumentType.doubleArg(-100000, 100000))
                                         .executes(ctx -> {
                                             String id = StringArgumentType.getString(ctx, "id");
-                                            double add = DoubleArgumentType.getDouble(ctx, "value");
+                                            double add = option.fromDisplay(DoubleArgumentType.getDouble(ctx, "value"));
                                             // 互斥选项：已有别的 id 时拒绝 add 喵
                                             if (option.exclusive()) {
                                                 boolean conflict = false;
@@ -235,7 +235,7 @@ public final class ConfigCommand {
                                     Double v = ItemStats.attrs(stack, option.name()).get(id);
                                     ctx.getSource().sendSuccess(() -> Component.literal(
                                             "[AAM] 物品 " + option.name() + " att[" + id + "] = "
-                                                    + (v == null ? "（无）" : option.format(v))), false);
+                                                    + (v == null ? "（无）" : option.formatDisplay(v))), false);
                                 }, null)))));
 
         att.then(Commands.literal("remove")
@@ -252,7 +252,7 @@ public final class ConfigCommand {
                             Map<String, Double> attrs = ItemStats.attrs(stack, option.name());
                             String text = attrs.isEmpty() ? "（无）"
                                     : attrs.entrySet().stream()
-                                    .map(e -> e.getKey() + "=" + option.format(e.getValue()))
+                                    .map(e -> e.getKey() + "=" + option.formatDisplay(e.getValue()))
                                     .reduce((a, b) -> a + ", " + b).orElse("（无）");
                             ctx.getSource().sendSuccess(() -> Component.literal(
                                     "[AAM] 物品 " + option.name() + " att: " + text), false);

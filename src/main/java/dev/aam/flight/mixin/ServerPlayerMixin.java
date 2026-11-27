@@ -20,6 +20,27 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class ServerPlayerMixin {
 
     @Inject(method = "tick", at = @At("TAIL"))
+    private void aam$thruster(CallbackInfo ci) {
+        ServerPlayer self = (ServerPlayer) (Object) this;
+        dev.aam.flight.thruster.JetThrusterItem.tickPlayer(self);
+    }
+    @Inject(method = "tick", at = @At("TAIL"))
+    private void aam$armorLore(CallbackInfo ci) {
+        ServerPlayer self = (ServerPlayer) (Object) this;
+        if (self.tickCount % 20 != 0) return;
+        for (var slot : new net.minecraft.world.entity.EquipmentSlot[]{
+                net.minecraft.world.entity.EquipmentSlot.HEAD,
+                net.minecraft.world.entity.EquipmentSlot.CHEST,
+                net.minecraft.world.entity.EquipmentSlot.LEGS,
+                net.minecraft.world.entity.EquipmentSlot.FEET}) {
+            var st = self.getItemBySlot(slot);
+            if (dev.aam.flight.armor.ArmorDurability.supported(st)) {
+                dev.aam.flight.armor.ArmorDurability.ensure(st);
+                dev.aam.flight.armor.ArmorDurability.rebuildLore(st);
+            }
+        }
+    }
+    @Inject(method = "tick", at = @At("TAIL"))
     private void aam$flightTick(CallbackInfo ci) {
         ServerPlayer self = (ServerPlayer) (Object) this;
         if (self.isSpectator()) return;

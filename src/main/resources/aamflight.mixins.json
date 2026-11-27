@@ -4,7 +4,8 @@
   "package": "dev.aam.flight.mixin",
   "compatibilityLevel": "JAVA_21",
   "mixins": [
-    "ServerPlayerMixin"
+    "ServerPlayerMixin",
+    "LivingEntityMixin"
   ],
   "client": [
     "GuiMixin"

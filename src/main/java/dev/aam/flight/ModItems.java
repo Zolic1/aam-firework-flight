@@ -76,6 +76,83 @@ public final class ModItems {
                     .stacksTo(1)
                     .component(DataComponents.ITEM_MODEL, Identifier.fromNamespaceAndPath("aamflight", "missile_3d"))
                     .component(DataComponents.ITEM_NAME, Component.translatable("item.aamflight.missile_display").withStyle(ChatFormatting.RED))));
+    /** 装甲维修包喵 */
+    public static final ResourceKey<net.minecraft.world.item.Item> REPAIR_KIT_KEY =
+            ResourceKey.create(Registries.ITEM, Identifier.fromNamespaceAndPath("aamflight", "armor_repair_kit"));
+    public static final net.minecraft.world.item.Item REPAIR_KIT = Registry.register(
+            BuiltInRegistries.ITEM, REPAIR_KIT_KEY,
+            new dev.aam.flight.armor.ArmorRepairKit(new net.minecraft.world.item.Item.Properties()
+                    .setId(REPAIR_KIT_KEY)
+                    .stacksTo(16)
+                    .component(DataComponents.ITEM_MODEL, Identifier.fromNamespaceAndPath("aamflight", "armor_repair_kit"))
+                    .component(DataComponents.ITEM_NAME,
+                            Component.translatable("item.aamflight.armor_repair_kit").withStyle(ChatFormatting.AQUA))));
+    public static final ResourceKey<net.minecraft.world.item.Item> TURRET_DISPLAY_KEY =
+            ResourceKey.create(Registries.ITEM, Identifier.fromNamespaceAndPath("aamflight", "turret_display"));
+    public static final net.minecraft.world.item.Item TURRET_DISPLAY = Registry.register(
+            BuiltInRegistries.ITEM, TURRET_DISPLAY_KEY,
+            new net.minecraft.world.item.Item(new net.minecraft.world.item.Item.Properties()
+                    .setId(TURRET_DISPLAY_KEY).stacksTo(1)
+                    .component(DataComponents.ITEM_MODEL, Identifier.fromNamespaceAndPath("aamflight", "turret_3d"))
+                    .component(DataComponents.ITEM_NAME, Component.literal("炮塔").withStyle(ChatFormatting.GRAY))));
+
+    public static final ResourceKey<net.minecraft.world.item.Item> TURRET_SPAWNER_KEY =
+            ResourceKey.create(Registries.ITEM, Identifier.fromNamespaceAndPath("aamflight", "turret_spawner"));
+    public static final net.minecraft.world.item.Item TURRET_SPAWNER = Registry.register(
+            BuiltInRegistries.ITEM, TURRET_SPAWNER_KEY,
+            new dev.aam.flight.turret.TurretSpawnerItem(new net.minecraft.world.item.Item.Properties()
+                    .setId(TURRET_SPAWNER_KEY).stacksTo(16)
+                    .component(DataComponents.ITEM_MODEL, Identifier.fromNamespaceAndPath("aamflight", "turret_spawner"))
+                    .component(DataComponents.ITEM_NAME,
+                            Component.translatable("item.aamflight.turret_spawner").withStyle(ChatFormatting.AQUA))));
+    /** 新推进装置喵 */
+    public static final ResourceKey<net.minecraft.world.item.Item> JET_THRUSTER_KEY =
+            ResourceKey.create(Registries.ITEM, Identifier.fromNamespaceAndPath("aamflight", "jet_thruster"));
+    public static final net.minecraft.world.item.Item JET_THRUSTER = Registry.register(
+            BuiltInRegistries.ITEM, JET_THRUSTER_KEY,
+            new dev.aam.flight.thruster.JetThrusterItem(new net.minecraft.world.item.Item.Properties()
+                    .setId(JET_THRUSTER_KEY).stacksTo(1).durability(1000)
+                    .component(DataComponents.EQUIPPABLE,
+                            net.minecraft.world.item.equipment.Equippable.builder(
+                                    net.minecraft.world.entity.EquipmentSlot.FEET).build())
+                    .component(DataComponents.ATTRIBUTE_MODIFIERS,
+                            net.minecraft.world.item.component.ItemAttributeModifiers.builder()
+                                    .add(net.minecraft.world.entity.ai.attributes.Attributes.ARMOR,
+                                            new net.minecraft.world.entity.ai.attributes.AttributeModifier(
+                                                    Identifier.fromNamespaceAndPath("aamflight", "thruster_armor"),
+                                                    3.0,
+                                                    net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation.ADD_VALUE),
+                                            net.minecraft.world.entity.EquipmentSlotGroup.FEET)
+                                    .build())
+                    .component(DataComponents.ITEM_MODEL, Identifier.fromNamespaceAndPath("aamflight", "jet_thruster"))
+                    .component(DataComponents.ITEM_NAME,
+                            Component.translatable("item.aamflight.jet_thruster").withStyle(ChatFormatting.GOLD))));
+    /** 装甲鞘翅喵：护甲 + 滑翔 + 寿命喵 */
+    public static final ResourceKey<net.minecraft.world.item.Item> ARMORED_ELYTRA_KEY =
+            ResourceKey.create(Registries.ITEM, Identifier.fromNamespaceAndPath("aamflight", "armored_elytra"));
+    public static final net.minecraft.world.item.Item ARMORED_ELYTRA = Registry.register(
+            BuiltInRegistries.ITEM, ARMORED_ELYTRA_KEY,
+            new net.minecraft.world.item.Item(new net.minecraft.world.item.Item.Properties()
+                    .setId(ARMORED_ELYTRA_KEY).stacksTo(1).durability(4000)
+                    .component(DataComponents.GLIDER, net.minecraft.util.Unit.INSTANCE)
+                    .component(DataComponents.EQUIPPABLE,
+                            net.minecraft.world.item.equipment.Equippable.builder(
+                                            net.minecraft.world.entity.EquipmentSlot.CHEST)
+                                    .setAsset(net.minecraft.world.item.equipment.EquipmentAssets.ELYTRA)
+                                    .build())
+                    .component(DataComponents.ATTRIBUTE_MODIFIERS,
+                            net.minecraft.world.item.component.ItemAttributeModifiers.builder()
+                                    .add(net.minecraft.world.entity.ai.attributes.Attributes.ARMOR,
+                                            new net.minecraft.world.entity.ai.attributes.AttributeModifier(
+                                                    Identifier.fromNamespaceAndPath("aamflight", "elytra_armor"),
+                                                    6.0,
+                                                    net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation.ADD_VALUE),
+                                            net.minecraft.world.entity.EquipmentSlotGroup.CHEST)
+                                    .build())
+                    .component(DataComponents.ITEM_MODEL, Identifier.fromNamespaceAndPath("aamflight", "armored_elytra"))
+                    .component(DataComponents.ITEM_NAME,
+                            Component.translatable("item.aamflight.armored_elytra").withStyle(ChatFormatting.LIGHT_PURPLE))));
+
     public static final CreativeModeTab TAB = Registry.register(
             BuiltInRegistries.CREATIVE_MODE_TAB,
             Identifier.fromNamespaceAndPath("aamflight", "main"),
@@ -92,9 +169,14 @@ public final class ModItems {
 
     private static void fillItems(CreativeModeTab.ItemDisplayParameters params, CreativeModeTab.Output out) {
         out.accept(dev.aam.flight.bench.ModBlocks.TUNING_BENCH_ITEM);
+        out.accept(new ItemStack(REPAIR_KIT));
+        out.accept(new ItemStack(TURRET_SPAWNER));
+        out.accept(new ItemStack(JET_THRUSTER));
+        out.accept(new ItemStack(ARMORED_ELYTRA));
         out.accept(rwrHelmet());
         out.accept(thruster());
         out.accept(new ItemStack(LMG_GUN));
+        out.accept(rocketLauncher());
         out.accept(sniperRifle());
         out.accept(marksmanRifle());
         out.accept(assaultRifle());
@@ -276,6 +358,17 @@ public final class ModItems {
         return stack;
     }
 
+    /** 火箭弹发射器：无制导火箭，齐射可调喵 */
+    public static ItemStack rocketLauncher() {
+        return gunWithModel("aamflight.gun.rocket_launcher", ChatFormatting.RED, "aamflight:rocket_launcher_3d",
+                "lmg_type", 3,          // 火箭弹（无制导喵）
+                "rsalvo", 1,
+                "lmg_dmg", 0, "lmg_rps", 1.5, "lmg_mag", 4, "lmg_reload", 60,
+                "lmg_bspread", 0,
+                "mspeed", 9, "mstart", 1.0, "maccelt", 300,
+                "macc1", 0.08, "macc2", 0.06, "macc3", 0.05, "macc4", 0.04, "macc5", 0.03,
+                "mpower", 8, "mfuse", 2.5, "mlife", 1500);
+    }
     /** 狙击枪：一枪一个，极精准、低射速喵 */
     public static ItemStack sniperRifle() {
         return gunWithModel("aamflight.gun.sniper_rifle", ChatFormatting.AQUA, "aamflight:sniper_rifle_3d",

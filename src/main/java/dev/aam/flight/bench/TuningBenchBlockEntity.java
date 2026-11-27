@@ -4,17 +4,20 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.Container;
 import net.minecraft.world.SimpleContainer;
-import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
 
-/** 调参工作台方块实体喵：存一把枪喵 */
+/** 调参工作台方块实体喵：0=待调物品，1=铁锭，2=火药喵 */
 public class TuningBenchBlockEntity extends BlockEntity {
 
-    private final SimpleContainer container = new SimpleContainer(1) {
+    public static final int SLOT_GUN = 0;
+    public static final int SLOT_IRON = 1;
+    public static final int SLOT_POWDER = 2;
+
+    private final SimpleContainer container = new SimpleContainer(3) {
         @Override
         public void setChanged() {
             super.setChanged();
@@ -31,34 +34,36 @@ public class TuningBenchBlockEntity extends BlockEntity {
     }
 
     public ItemStack stack() {
-        return container.getItem(0);
+        return container.getItem(SLOT_GUN);
     }
 
-    public void setStack(ItemStack stack) {
-        container.setItem(0, stack);
+    public ItemStack iron() {
+        return container.getItem(SLOT_IRON);
+    }
+
+    public ItemStack powder() {
+        return container.getItem(SLOT_POWDER);
     }
 
     @Override
     protected void saveAdditional(ValueOutput out) {
         super.saveAdditional(out);
-        ItemStack st = container.getItem(0);
-        if (!st.isEmpty()) {
-            out.store("Gun", ItemStack.CODEC, st);
+        for (int i = 0; i < 3; i++) {
+            ItemStack st = container.getItem(i);
+            if (!st.isEmpty()) out.store("S" + i, ItemStack.CODEC, st);
         }
     }
 
     @Override
     protected void loadAdditional(ValueInput in) {
         super.loadAdditional(in);
-        in.read("Gun", ItemStack.CODEC).ifPresent(st -> container.setItem(0, st));
+        for (int i = 0; i < 3; i++) {
+            final int slot = i;
+            in.read("S" + i, ItemStack.CODEC).ifPresent(st -> container.setItem(slot, st));
+        }
     }
 
     public Component title() {
         return Component.translatable("block.aamflight.tuning_bench");
-    }
-
-    /** 供菜单使用喵 */
-    public Player ownerFor(Player p) {
-        return p;
     }
 }

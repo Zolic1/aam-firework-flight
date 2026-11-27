@@ -38,6 +38,17 @@ public final class AamConfig {
     public static double missileFuse = 2.2;
     public static int missileLife = 1500;
     public static double missileSeekRange = 256.0;
+    /** 枪械类型喵：0子弹 1激光 2导弹 3火箭弹 4榴弹 5电磁动能弹 6榴弹机枪 */
+    public static int lmgType = 0;
+    /** 自卫模式喵：0无 1自卫 2半自卫 */
+    public static int lmgDefense = 0;
+    /** 导弹五段加速度（格/tick²）与最大高度喵 */
+    public static double missileAccel1 = 0.08;
+    public static double missileAccel2 = 0.06;
+    public static double missileAccel3 = 0.05;
+    public static double missileAccel4 = 0.04;
+    public static double missileAccel5 = 0.03;
+    public static double missileMaxHeight = 0.0;
     public static int missileSalvo = 1;      // 导弹齐射数喵
     public static int rocketSalvo = 1;      // 火箭弹齐射数喵
 
@@ -111,7 +122,13 @@ public final class AamConfig {
         opt("speed", () -> targetSpeed, v -> targetSpeed = v, 0.1, 20.0, false);
         opt("thruster_accel", () -> thrusterAccel, v -> thrusterAccel = v, 0.01, 2.0, false);
 
-        opt("msalvo", () -> missileSalvo, v -> missileSalvo = (int) v, 1, 16, true);
+        opt("macc1", () -> missileAccel1, v -> missileAccel1 = v, 0.0, 1.0, false);
+    opt("macc2", () -> missileAccel2, v -> missileAccel2 = v, 0.0, 1.0, false);
+    opt("macc3", () -> missileAccel3, v -> missileAccel3 = v, 0.0, 1.0, false);
+    opt("macc4", () -> missileAccel4, v -> missileAccel4 = v, 0.0, 1.0, false);
+    opt("macc5", () -> missileAccel5, v -> missileAccel5 = v, 0.0, 1.0, false);
+    opt("mheight", () -> missileMaxHeight, v -> missileMaxHeight = v, 0.0, 512.0, false);
+    opt("msalvo", () -> missileSalvo, v -> missileSalvo = (int) v, 1, 16, true);
     opt("rsalvo", () -> rocketSalvo, v -> rocketSalvo = (int) v, 1, 16, true);
     opt("mspeed", () -> missileMaxSpeed, v -> missileMaxSpeed = v, 0.2, 10.0, false);
         opt("mstart", () -> missileStartSpeed, v -> missileStartSpeed = v, 0.1, 10.0, false);
@@ -141,7 +158,9 @@ public final class AamConfig {
         opt("lmg_bars", () -> lmgBars, v -> lmgBars = (int) v, 1, 4, true);
         opt("lmg_kb", () -> lmgKnockback, v -> lmgKnockback = v, 0.0, 2.0, false);
         opt("lmg_tracer", () -> lmgTracerEvery, v -> lmgTracerEvery = (int) v, 1, 20, true);
-        opt("lmg_bullet_type", () -> lmgBulletType, v -> lmgBulletType = (int) v, 1, 5, true, true);   // 互斥喵
+        opt("lmg_def", () -> lmgDefense, v -> lmgDefense = (int) v, 0, 2, true);
+    opt("lmg_type", () -> lmgType, v -> lmgType = (int) v, 0, 6, true);
+    opt("lmg_bullet_type", () -> lmgBulletType, v -> lmgBulletType = (int) v, 1, 5, true, true);   // 互斥喵
         opt("lmg_freeze", () -> lmgFreeze, v -> lmgFreeze = (int) v, 0, 400, true);
         opt("lmg_poison", () -> lmgPoison, v -> lmgPoison = v, 0.0, 30.0, false);
         opt("lmg_chain", () -> lmgChain, v -> lmgChain = v, 0.0, 32.0, false);
@@ -179,6 +198,72 @@ public final class AamConfig {
     // ==================== 访问器喵 ====================
 
     /** 全部选项（顺序即 /aam list 的顺序喵） */
+    /** lore 上只展示的关键参数喵 */
+    private static final java.util.Set<String> KEY_PARAMS = java.util.Set.of(
+            "lmg_type", "lmg_dmg", "lmg_rps", "lmg_mag", "lmg_bspeed",
+            "lmg_boom", "mspeed", "mpower", "msalvo");
+
+    public static boolean isKeyParam(String name) {
+        return KEY_PARAMS.contains(name);
+    }
+
+    /** 按枪械类型列出「有效参数」喵（调参台用喵） */
+    public static java.util.List<String> effectiveParams(int gunType) {
+        return switch (gunType) {
+            case 1 -> java.util.List.of("lmg_type", "lmg_def", "lmg_dmg", "lmg_range", "lmg_rps",
+                    "lmg_mag", "lmg_reload", "lmg_cost", "lmg_rate");
+            case 2, 3 -> java.util.List.of("lmg_type", "lmg_def", "mspeed", "mstart", "maccelt",
+                    "macc1", "macc2", "macc3", "macc4", "macc5", "mheight",
+                    "mseekdelay", "mturn", "mlead", "mpower", "mfuse", "mlife",
+                    "mseek", "mretrack", "mflare", "mstealth", "msalvo", "rsalvo");
+            case 4 -> java.util.List.of("lmg_type", "lmg_def", "mspeed", "mstart", "maccelt",
+                    "macc1", "macc2", "macc3", "macc4", "macc5", "mheight",
+                    "mturn", "mpower", "mfuse", "mlife", "rsalvo");
+            case 5 -> java.util.List.of("lmg_type", "lmg_def", "mspeed", "mstart", "maccelt",
+                    "macc1", "macc2", "macc3", "macc4", "macc5", "mheight",
+                    "mpower", "mfuse", "mlife", "msalvo");
+            case 6 -> java.util.List.of("lmg_type", "lmg_def", "lmg_dmg", "lmg_rps", "lmg_bspeed",
+                    "lmg_mag", "lmg_reload", "lmg_cost", "lmg_spread", "lmg_pellets",
+                    "lmg_rate", "lmg_boom", "lmg_tracer");
+            default -> java.util.List.of("lmg_type", "lmg_def", "lmg_dmg", "lmg_range", "lmg_pierce",
+                    "lmg_rps", "lmg_bspeed", "lmg_mag", "lmg_reload", "lmg_cost",
+                    "lmg_spread", "lmg_pellets", "lmg_rate", "lmg_tracer",
+                    "lmg_bullet_type", "lmg_freeze", "lmg_poison", "lmg_chain", "lmg_bars", "lmg_kb",
+                    "lmg_chain_n", "lmg_boom", "lmg_homing", "lmg_lockout", "lmg_kb");
+        };
+    }
+    /** 内部用 tick 计算、显示用秒的参数喵 */
+    private static final java.util.Set<String> TICK_OPTS = java.util.Set.of(
+            "maccelt", "mseekdelay", "mlife", "hold", "outview",
+            "lmg_reload", "lmg_rate", "lmg_freeze",
+            "radar_interval", "hud_interval", "score_interval", "rule_interval", "ammo_rate");
+
+    public static boolean tickBased(String name) {
+        return TICK_OPTS.contains(name);
+    }
+
+    /** 内部值 → 显示值（tick → 秒喵） */
+    public static double toDisplay(String name, double value) {
+        return tickBased(name) ? value / 20.0 : value;
+    }
+
+    /** 显示值 → 内部值（秒 → tick 喵） */
+    public static double fromDisplay(String name, double value) {
+        return tickBased(name) ? value * 20.0 : value;
+    }
+    /** 有限选项参数的候选值（调参台用列表选择喵） */
+    public static List<String> enumChoices(String name) {
+        if ("lmg_type".equals(name)) {
+            return List.of("子弹", "激光", "导弹", "火箭弹", "榴弹", "电磁动能弹", "榴弹机枪");
+        }
+        if ("lmg_def".equals(name)) {
+            return List.of("无", "自卫", "半自卫");
+        }
+        if ("lmg_bullet_type".equals(name)) {
+            return List.of("普通", "曳光燃烧", "标准", "穿甲", "追踪");
+        }
+        return List.of();
+    }
     public static List<ConfigOption> options() {
         return OPTIONS;
     }

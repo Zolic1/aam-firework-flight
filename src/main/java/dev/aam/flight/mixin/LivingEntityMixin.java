@@ -29,6 +29,10 @@ public abstract class LivingEntityMixin {
         LivingEntity self = (LivingEntity) (Object) this;
         if (amount <= 0.0f) return;
         if (!(self instanceof net.minecraft.world.entity.player.Player)) return;   // 只算玩家喵
+        // 和原版 hurtServer 同款前置判定：免疫 / 无敌帧内不掉寿命喵
+        if (self.isInvulnerableTo(level, source)) return;
+        if (self.invulnerableTime > 10.0f
+                && !source.is(net.minecraft.tags.DamageTypeTags.BYPASSES_COOLDOWN)) return;
         ArmorDurability.onHurt(self, amount);
     }
 }

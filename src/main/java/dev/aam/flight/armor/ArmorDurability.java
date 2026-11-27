@@ -75,7 +75,7 @@ public final class ArmorDurability {
         }
     }
 
-    /** 把「装甲寿命」写进 lore 喵 */
+    /** 只重写「装甲寿命」那一行，别的 lore 原样保留喵 */
     public static void rebuildLore(ItemStack stack) {
         if (!supported(stack)) return;
         var t = tag(stack);
@@ -85,9 +85,22 @@ public final class ArmorDurability {
         var line = net.minecraft.network.chat.Component.literal(
                 String.format("装甲寿命 %s / %s", fmt(cur), fmt(mx)))
                 .withStyle(s -> s.withColor(net.minecraft.ChatFormatting.AQUA).withItalic(false));
+
+        // 保留已有 lore（其它模组/本模组自己写的说明），只替换寿命行喵
+        java.util.List<net.minecraft.network.chat.Component> lines = new java.util.ArrayList<>();
+        var old = stack.get(net.minecraft.core.component.DataComponents.LORE);
+        if (old != null) {
+            for (var c : old.lines()) {
+                if (c.getString().startsWith(LORE_PREFIX)) continue;
+                lines.add(c);
+            }
+        }
+        lines.add(line);
         stack.set(net.minecraft.core.component.DataComponents.LORE,
-                new net.minecraft.world.item.component.ItemLore(java.util.List.of(line)));
+                new net.minecraft.world.item.component.ItemLore(lines));
     }
+
+    private static final String LORE_PREFIX = "装甲寿命";
 
     private static String fmt(double v) {
         return String.valueOf((long) Math.round(v));
@@ -102,6 +115,28 @@ public final class ArmorDurability {
         ensure(stack);
         CompoundTag t = tag(stack);
         return t.contains(KEY_CUR) ? t.getDouble(KEY_CUR).orElse(0.0) : 0.0;
+    }
+
+    // ==================== 只读版本（客户端 HUD 用，绝不写组件喵） ====================
+
+    public static double maxRaw(ItemStack stack) {
+        CompoundTag t = tag(stack);
+        return t.contains(KEY_MAX) ? t.getDouble(KEY_MAX).orElse(0.0) : startValue(stack);
+    }
+
+    public static double currentRaw(ItemStack stack) {
+        CompoundTag t = tag(stack);
+        return t.contains(KEY_CUR) ? t.getDouble(KEY_CUR).orElse(0.0) : maxRaw(stack);
+    }
+
+    /** 只读减伤（不 ensure、不写 lore 喵） */
+    public static double reductionPercentRaw(LivingEntity entity) {
+        double sum = 0.0;
+        for (EquipmentSlot slot : ARMOR) {
+            ItemStack st = entity.getItemBySlot(slot);
+            if (supported(st)) sum += currentRaw(st);
+        }
+        return Math.min(MAX_REDUCTION_PERCENT, sum / 400.0);
     }
 
     private static void setCurrent(ItemStack stack, double value) {

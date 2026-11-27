@@ -37,15 +37,13 @@ public final class Overload {
         Vec3 delta = motion.subtract(st.lastMotion);
         st.lastMotion = motion;
 
-        // 只取「横向加速度」：沿航向的加速 / 重力不算过载喵
+        // 只取「横向加速度」：沿航向的加速 / 重力都不算过载喵
         Vec3 lateral = delta;
         double speedLen = motion.length();
         if (speedLen > 0.05) {
             Vec3 heading = motion.normalize();
             lateral = delta.subtract(heading.scale(delta.dot(heading)));
         }
-        // 去掉重力那一份（竖直恒定量喵）
-        lateral = new Vec3(lateral.x, lateral.y + 0.08 * 0.0, lateral.z);
 
         // 加速度（格/s²）→ G 力喵
         double accel = lateral.length() * 400.0;
@@ -62,9 +60,9 @@ public final class Overload {
         if (flying) {
             // 每 0.1 秒（2 tick）累加一次喵
             if (st.tick % 2 == 0) st.load += g;
-        } else if (g < 4.0) {
-            // 3 秒内归零喵
-            st.load = Math.max(0.0, st.load - Math.max(0.5, st.load / 60.0));
+        } else {
+            // 不飞就回落，约 3 秒归零喵（每 tick 掉 5%，低于 0.5 就线性掉）
+            st.load = Math.max(0.0, st.load - Math.max(0.5, st.load * 0.05));
         }
 
         st.load = Math.min(2000.0, st.load);

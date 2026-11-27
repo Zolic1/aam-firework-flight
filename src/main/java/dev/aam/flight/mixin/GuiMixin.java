@@ -468,11 +468,11 @@ public class GuiMixin {
             if (!dev.aam.flight.armor.ArmorDurability.supported(st)) continue;
             any = true;
             lines.add(String.format("%s %s/%s", names[i],
-                    (long) dev.aam.flight.armor.ArmorDurability.current(st),
-                    (long) dev.aam.flight.armor.ArmorDurability.max(st)));
+                    (long) dev.aam.flight.armor.ArmorDurability.currentRaw(st),
+                    (long) dev.aam.flight.armor.ArmorDurability.maxRaw(st)));
         }
         if (!any) return;
-        double pct = dev.aam.flight.armor.ArmorDurability.reductionPercent(player);
+        double pct = dev.aam.flight.armor.ArmorDurability.reductionPercentRaw(player);
         lines.add(net.minecraft.network.chat.Component.translatable(
                 "aamflight.hud.armor_total", String.format("%.2f", pct)).getString());
 

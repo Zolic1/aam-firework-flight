@@ -91,11 +91,11 @@ public final class LmgGun {
     // ==================== 弹夹存取喵 ====================
 
     public static int getMag(ItemStack stack) {
+        int fallback = Math.max(0, Math.min(100000, ItemStats.effectiveInt(stack, "lmg_mag")));
         CustomData data = stack.get(DataComponents.CUSTOM_DATA);
-        if (data == null) return ItemStats.effectiveInt(stack, "lmg_mag");
+        if (data == null) return fallback;
         CompoundTag tag = data.copyTag();
-        return tag.contains(TAG_MAG) ? tag.getInt(TAG_MAG).orElse((int) AamConfig.lmgMagazine)
-                : (int) AamConfig.lmgMagazine;
+        return tag.contains(TAG_MAG) ? tag.getInt(TAG_MAG).orElse(fallback) : fallback;
     }
 
     public static void setMag(ItemStack stack, int value) {
@@ -161,12 +161,15 @@ public final class LmgGun {
         }
 
         // ---- 蓄力条：满 1 条才能发射喵 ----
-        int bars = Math.max(1, ItemStats.effectiveInt(stack, "lmg_bars"));
+        int bars = Math.max(1, Math.min(8, ItemStats.effectiveInt(stack, "lmg_bars")));
         int defense = ItemStats.effectiveInt(stack, "lmg_def");
         double rps = Math.max(0.05, ItemStats.effective(stack, "lmg_rps"));
         if (defense == 2) rps *= 0.5;   // 半自卫：攻速减半喵
         double fillPerTick = rps / 20.0;                       // 每 tick 充能喵
-        double charge = Math.min(bars, CHARGE.getOrDefault(player.getUUID(), bars * 1.0) + fillPerTick);
+        // 上限给到 bars+1：只 clamp 到 bars 会把不足一条的余量吃掉，
+        // 15 发/秒的枪会实际只打 10 发/秒喵。
+        double chargeCap = bars + 1.0;
+        double charge = Math.min(chargeCap, CHARGE.getOrDefault(player.getUUID(), bars * 1.0) + fillPerTick);
         double fireInterval = Math.max(1.0, 20.0 / rps);
 
         // ---- 射击：条满 + 过了连发间隔才能打喵 ----
@@ -195,7 +198,7 @@ public final class LmgGun {
                 }
             }
         }
-        CHARGE.put(player.getUUID(), Math.max(0.0, Math.min(bars, charge)));
+        CHARGE.put(player.getUUID(), Math.max(0.0, Math.min(chargeCap, charge)));
 
         // ---- 活动栏（多条进度条喵）----
         if (now % Math.max(1, dev.aam.flight.AamConfig.hudInterval) == 0) {
@@ -295,10 +298,13 @@ public final class LmgGun {
             boolean gravity = gunType == 4;
             boolean kinetic = gunType == 5;
 
-            int msalvo = ItemStats.effectiveInt(stack, "msalvo");
-            int rsalvo = ItemStats.effectiveInt(stack, "rsalvo");
-            int salvo = (gunType == 2) ? msalvo : rsalvo;
-            if (salvo <= 1) salvo = Math.max(msalvo, rsalvo);   // 任一设过就生效喵
+            String salvoKey = (gunType == 2) ? "msalvo" : "rsalvo";
+            int salvo = ItemStats.effectiveInt(stack, salvoKey);
+            if (!ItemStats.hasBase(stack, salvoKey)) {
+                // 没单独给这一类设过齐射数时，另一类设过就借用喵
+                int other = ItemStats.effectiveInt(stack, (gunType == 2) ? "rsalvo" : "msalvo");
+                if (other > salvo) salvo = other;
+            }
             salvo = Math.max(1, Math.min(32, salvo));
 
             for (int i = 0; i < salvo; i++) {
@@ -342,18 +348,18 @@ public final class LmgGun {
             return true;
         }
 
-        double spread = ItemStats.effective(stack, "lmg_spread");
-        int pellets = Math.max(1, ItemStats.effectiveInt(stack, "lmg_pellets"));
+        double spread = Math.max(0.0, Math.min(180.0, ItemStats.effective(stack, "lmg_spread")));
+        int pellets = Math.max(1, Math.min(64, ItemStats.effectiveInt(stack, "lmg_pellets")));
 
         double speedPerTick = ItemStats.effective(stack, "lmg_bspeed") / 20.0;
         float damage = ItemStats.effectiveFloat(stack, "lmg_dmg");
         double range = ItemStats.effective(stack, "lmg_range");
-        int pierce = Math.max(1, ItemStats.effectiveInt(stack, "lmg_pierce"));
+        int pierce = Math.max(1, Math.min(64, ItemStats.effectiveInt(stack, "lmg_pierce")));
 
         // 1 激光：发射瞬间判定喵（hitscan 喵），支持弹丸数喵
         if (gunType == 1) {
             int beamCount = Math.max(1, Math.min(16, ItemStats.effectiveInt(stack, "lmg_pellets")));
-            double beamSpread = ItemStats.effective(stack, "lmg_spread");
+            double beamSpread = Math.max(0.0, Math.min(180.0, ItemStats.effective(stack, "lmg_spread")));
             for (int b = 0; b < beamCount; b++) {
                 Vec3 beamDir = beamSpread > 0.0 ? applySpread(dir, beamSpread, player.getRandom()) : dir;
                 laserShot(level, player, stack, eye, beamDir, damage, range);
@@ -362,7 +368,7 @@ public final class LmgGun {
         }
 
         // 6 榴弹机枪：命中必爆喵
-        double boom = ItemStats.effective(stack, "lmg_boom");
+        double boom = Math.max(0.0, Math.min(30.0, ItemStats.effective(stack, "lmg_boom")));
         if (gunType == 6 && boom <= 0.0) boom = 2.0;
 
         // 单次发射 N 发，每发独立算偏移喵
@@ -372,12 +378,12 @@ public final class LmgGun {
                     speedPerTick, damage, range, pierce,
                     tracerEvery, bulletType.tracerParticle(),
                     bulletType.igniteChance(), bulletType.armorPen(),
-                    ItemStats.effectiveInt(stack, "lmg_freeze"),
-                    ItemStats.effective(stack, "lmg_poison"),
-                    ItemStats.effective(stack, "lmg_chain"),
-                    ItemStats.effectiveInt(stack, "lmg_chain_n"),
+                    Math.max(0, Math.min(1200, ItemStats.effectiveInt(stack, "lmg_freeze"))),
+                    Math.max(0.0, Math.min(60.0, ItemStats.effective(stack, "lmg_poison"))),
+                    Math.max(0.0, Math.min(16.0, ItemStats.effective(stack, "lmg_chain"))),
+                    Math.max(0, Math.min(32, ItemStats.effectiveInt(stack, "lmg_chain_n"))),
                     boom,
-                    ItemStats.effective(stack, "lmg_homing"));
+                    Math.max(0.0, Math.min(1.0, ItemStats.effective(stack, "lmg_homing"))));
         }
 
         level.playSound(null, player.getX(), player.getY(), player.getZ(),
@@ -396,12 +402,12 @@ public final class LmgGun {
         Vec3 hitPos = blockHit.getType() == net.minecraft.world.phys.HitResult.Type.BLOCK
                 ? blockHit.getLocation() : end;
 
-        int laserPierce = Math.max(1, ItemStats.effectiveInt(stack, "lmg_pierce"));
-        double laserFreeze = ItemStats.effectiveInt(stack, "lmg_freeze");
-        double laserPoison = ItemStats.effective(stack, "lmg_poison");
-        double laserChain = ItemStats.effective(stack, "lmg_chain");
-        int laserChainN = ItemStats.effectiveInt(stack, "lmg_chain_n");
-        double laserBoom = ItemStats.effective(stack, "lmg_boom");
+        int laserPierce = Math.max(1, Math.min(64, ItemStats.effectiveInt(stack, "lmg_pierce")));
+        double laserFreeze = Math.max(0.0, Math.min(1200.0, ItemStats.effectiveInt(stack, "lmg_freeze")));
+        double laserPoison = Math.max(0.0, Math.min(60.0, ItemStats.effective(stack, "lmg_poison")));
+        double laserChain = Math.max(0.0, Math.min(16.0, ItemStats.effective(stack, "lmg_chain")));
+        int laserChainN = Math.max(0, Math.min(32, ItemStats.effectiveInt(stack, "lmg_chain_n")));
+        double laserBoom = Math.max(0.0, Math.min(30.0, ItemStats.effective(stack, "lmg_boom")));
 
         var hits = level.getEntitiesOfClass(net.minecraft.world.entity.LivingEntity.class,
                 new net.minecraft.world.phys.AABB(eye, hitPos).inflate(0.6),

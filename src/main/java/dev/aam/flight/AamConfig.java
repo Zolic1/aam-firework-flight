@@ -42,12 +42,16 @@ public final class AamConfig {
     public static int lmgType = 0;
     /** 自卫模式喵：0无 1自卫 2半自卫 */
     public static int lmgDefense = 0;
-    /** 导弹五段加速度（格/tick²）与最大高度喵 */
-    public static double missileAccel1 = 0.08;
-    public static double missileAccel2 = 0.06;
-    public static double missileAccel3 = 0.05;
-    public static double missileAccel4 = 0.04;
-    public static double missileAccel5 = 0.03;
+    /**
+     * 导弹五段加速度（格/tick²）与最大高度喵。
+     * 五段合计要能把 mstart(1.0) 推到 mspeed(9.0)：默认 maccelt=49 tick，
+     * 前 1/3 分 I~IV 段、后 2/3 走 V 段，算下来正好 49 tick 到 9 格/tick（180 格/s）喵。
+     */
+    public static double missileAccel1 = 0.32;
+    public static double missileAccel2 = 0.25;
+    public static double missileAccel3 = 0.20;
+    public static double missileAccel4 = 0.16;
+    public static double missileAccel5 = 0.129;
     public static double missileMaxHeight = 0.0;
     public static int missileSalvo = 1;      // 导弹齐射数喵
     public static int rocketSalvo = 1;      // 火箭弹齐射数喵

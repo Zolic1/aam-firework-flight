@@ -61,8 +61,11 @@ public class AamFlightMod implements ModInitializer {
                         double powderNeed = 0.0;
                         for (int i = 0; i < payload.names().size(); i++) {
                             String name = payload.names().get(i);
+                            var opt = AamConfig.option(name);
+                            if (opt == null) continue;
                             double target = payload.values().get(i);
                             if (!Double.isFinite(target)) continue;
+                            target = opt.clamp(target);     // 按夹紧后的值算材料喵（和实际写入一致喵）
                             double old = dev.aam.flight.item.ItemStats.effective(gun, name);
                             double delta = target - old;
                             if (delta <= 0.0) continue;
@@ -93,8 +96,8 @@ public class AamFlightMod implements ModInitializer {
                             if (opt == null) continue;
                             double v = payload.values().get(i);
                             if (!Double.isFinite(v)) continue;
-                            v = Math.max(-1.0E9, Math.min(1.0E9, v));
-                            dev.aam.flight.item.ItemStats.setBase(gun, name, v);
+                            // 服务端兜底夹紧：客户端送来的值一律按选项范围收敛喵
+                            dev.aam.flight.item.ItemStats.setBase(gun, name, opt.clamp(v));
                         }
                     }
                     dev.aam.flight.item.ItemStats.rebuildLore(gun);
@@ -155,6 +158,9 @@ public class AamFlightMod implements ModInitializer {
         net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents.END_SERVER_TICK.register(server -> {
             for (var p : server.getPlayerList().getPlayers()) dev.aam.flight.Overload.tick(p);
         });
+        // 掉线清掉过载状态，别让 map 一直涨喵
+        net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents.DISCONNECT.register(
+                (handler, server) -> dev.aam.flight.Overload.clear(handler.getPlayer()));
         PayloadTypeRegistry.playS2C().register(RadarPayload.TYPE, RadarPayload.CODEC);
 
         CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) -> {

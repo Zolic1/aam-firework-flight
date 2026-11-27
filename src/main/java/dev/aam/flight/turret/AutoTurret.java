@@ -116,12 +116,14 @@ public class AutoTurret extends Entity implements net.minecraft.world.entity.pro
 
     private LivingEntity findTarget(ServerLevel level) {
         Vec3 eye = position().add(0.0, 1.2, 0.0);
+        Entity ownerEntity = (owner == null) ? null : level.getEntity(owner);
         java.util.ArrayList<LivingEntity> list = new java.util.ArrayList<>(level.getEntitiesOfClass(LivingEntity.class,
                 getBoundingBox().inflate(RANGE),
                 e -> e.isAlive() && !e.isSpectator()
-                        && !e.getUUID().equals(getUUID())
-                        && (owner == null || !e.getUUID().equals(owner))
-                        && (e instanceof Mob || e instanceof Player)));
+                        // 只打敌对生物和玩家，不能把牛和村民也突突了喵
+                        && (e instanceof net.minecraft.world.entity.monster.Enemy || e instanceof Player)
+                        && (ownerEntity == null || (e != ownerEntity && !e.isAlliedTo(ownerEntity)))
+                        && e.distanceToSqr(eye) <= RANGE * RANGE));
         list.sort((a, b) -> Double.compare(a.distanceToSqr(eye), b.distanceToSqr(eye)));
         for (LivingEntity e : list) {
             if (hasLineOfSight(level, eye, e.getEyePosition())) return e;

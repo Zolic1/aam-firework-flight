@@ -26,7 +26,19 @@ public class ArmorRepairKit extends Item {
 
     private static final Map<UUID, Repair> REPAIRS = new HashMap<>();
 
-    private record Repair(double remaining, double ratePerTick, long endTick) {}
+    /** 一次维修任务喵：repaired 记录已经修好的量喵 */
+    private static final class Repair {
+        final double remaining;      // 本次计划修复的总量喵
+        final double ratePerTick;    // 每 tick 修多少喵
+        final long endTick;          // 预计结束 tick 喵
+        double repaired = 0.0;       // 实际已修复喵
+
+        Repair(double remaining, double ratePerTick, long endTick) {
+            this.remaining = remaining;
+            this.ratePerTick = ratePerTick;
+            this.endTick = endTick;
+        }
+    }
 
     public ArmorRepairKit(Properties props) {
         super(props);
@@ -68,15 +80,17 @@ public class ArmorRepairKit extends Item {
             ServerPlayer p = server.getPlayerList().getPlayer(e.getKey());
             if (p == null) return true;
             Repair r = e.getValue();
-            if (p.level().getGameTime() >= r.endTick()) {
-                double done = ArmorDurability.repairAll(p, r.remaining());
-                ArmorDurability.wearMaxAll(p, done);
+            if (p.level().getGameTime() >= r.endTick) {
+                // 补齐最后一点；磨损按「计划修复量」算，不能按最后一次实际修到的量算喵
+                r.repaired += ArmorDurability.repairAll(p, Math.max(0.0, r.remaining - r.repaired));
+                double done = r.repaired;
+                ArmorDurability.wearMaxAll(p, done);   // 修多少就磨多少上限喵
                 p.displayClientMessage(Component.literal(String.format(
                         "§a[装甲] 维修完成喵：修复 %.0f 点，上限降低 %.0f 喵",
                         done, done / 20.0)), true);
                 return true;
             }
-            ArmorDurability.repairAll(p, r.ratePerTick());
+            r.repaired += ArmorDurability.repairAll(p, r.ratePerTick);
             return false;
         });
     }

@@ -73,29 +73,15 @@ public class TuningScreen extends AbstractContainerScreen<TuningMenu> {
         try {
             double v = Double.parseDouble(t);
             if (!Double.isFinite(v)) return;
-            edits.put(opt.name(), Math.max(-1.0E9, Math.min(1.0E9, opt.fromDisplay(v))));
+            edits.put(opt.name(), opt.clamp(opt.fromDisplay(v)));
         } catch (NumberFormatException ignored) {
         }
     }
 
     private void save(boolean reset) {
-        // 先把当前屏幕上输入框的值立刻同步进 edits（不依赖 responder 时机喵）
-        List<ConfigOption> list = options();
-        for (int i = 0; i < VISIBLE; i++) {
-            int idx = scroll + i;
-            if (idx < 0 || idx >= list.size()) continue;
-            ConfigOption opt = list.get(idx);
-            String text = fields[i].getValue().trim();
-            if (text.isEmpty()) continue;
-            try {
-                double v = Double.parseDouble(text);
-                if (Double.isFinite(v)) {
-                    edits.put(opt.name(), Math.max(-1.0E9, Math.min(1.0E9, opt.fromDisplay(v))));
-                }
-            } catch (NumberFormatException ignored) {
-            }
-        }
-
+        // 只提交「用户真的改过」的参数喵。
+        // 不能把屏幕上的现值全部当改动提交：那会把 att 叠加值固化成 base，
+        // 每次保存都会让实际效果再叠一层喵。
         List<String> names = new ArrayList<>();
         List<Double> values = new ArrayList<>();
         if (!reset) {

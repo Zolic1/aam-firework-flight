@@ -76,6 +76,19 @@ Missiles no longer use a single fixed ramp. `macc1`–`macc5` define five accele
 - `LmgGun` no longer NPEs when called without a level (creative-menu slot checks); gun detection falls back to item-id suffixes.
 - Thrusters were ticked **twice per player tick** through two identical mixins — energy drained at double rate. Duplicate injection removed.
 - New overload and armour HUD text is now translatable instead of hardcoded Chinese, so it follows the game language.
+- **Armour lore** no longer overwrites other lore lines; the durability line is replaced in place.
+- **Armour HUD** is read-only on the client — it used to write item components every frame.
+- **Durability no longer drains during invulnerability** (`invulnerableTime > 10`), so standing in fire doesn't melt a full set in seconds.
+- **Repair kit now actually wears the durability cap** (`max -= repaired / 20`); previously the final top-up repaired 0 and the cap never dropped.
+- **Magazine default** now comes from the item's own `lmg_mag` — the rocket launcher used to start with 1200 rounds instead of 4.
+- **Missile salvo** no longer inherits `rsalvo` when a missile gun has its own `msalvo`.
+- **Charge bar** keeps its fractional remainder (cap is `bars + 1`) — 15 rps guns actually fired at 10 rps.
+- **Tuning bench saving** only submits parameters you actually edited; it used to re-base every visible parameter, stacking `att` modifiers on each save.
+- **Tuning bench values are re-clamped server-side** to each option's range (pellets / bars / spread are also clamped in `shoot`), so a forged packet can't freeze the server.
+- **Missile speed defaults retuned**: the five-stage curve now reaches 9 b/t (180 b/s) at `maccelt`, and the V stage spans the last 2/3 so the accel time means what it says.
+- **Missile altitude cap** can now descend when the missile is already above the ceiling.
+- **Overload decay** matches the documented ~3 s (was 10 s from 350); player state is cleared on disconnect.
+- **Auto turret** only targets hostile mobs and players (no more cows/villagers), respects allied entities, and uses a spherical 300-block range instead of a cube corner (up to 219 blocks extra).
 
 ## New commands / parameters
 

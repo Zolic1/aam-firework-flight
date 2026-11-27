@@ -298,7 +298,7 @@ public class AamMissile extends AbstractArrow implements net.minecraft.world.ent
             }
         }
 
-        // 五段加速喵：前 1/3 走 I~IV 段，中间 1/3 走 V 段，最后 1/3 保持最高速喵
+        // 五段加速喵：前 1/3 走 I~IV 段，后 2/3 走 V 段，t = maccelt 时刚好到顶喵
         double newSpeed = speedAtTick(this.tickCount);
         Vec3 step = dir.scale(newSpeed);
         if (ballistic) {
@@ -310,8 +310,12 @@ public class AamMissile extends AbstractArrow implements net.minecraft.world.ent
         if (Double.isNaN(baseY)) baseY = this.getY();
         if (pMaxHeight > 0.0) {
             double ceiling = baseY + pMaxHeight;
-            if (this.getY() + step.y > ceiling) {
-                step = new Vec3(step.x, Math.max(0.0, ceiling - this.getY()), step.z);
+            double y = this.getY();
+            if (y >= ceiling) {
+                // 已经到顶/超顶 → 只允许下降或平飞，别在顶上抖喵
+                step = new Vec3(step.x, Math.min(0.0, step.y), step.z);
+            } else if (y + step.y > ceiling) {
+                step = new Vec3(step.x, ceiling - y, step.z);
             }
         }
 
@@ -395,9 +399,9 @@ public class AamMissile extends AbstractArrow implements net.minecraft.world.ent
         if (t < 3 * seg) return clampSpeed(speed);
         speed += pAccel4 * Math.max(0.0, Math.min(seg, t - 3 * seg));
         if (t < 4 * seg) return clampSpeed(speed);
-        // 第 V 段喵（中间 1/3）
-        speed += pAccel5 * Math.max(0.0, Math.min(third, t - third));
-        // 最后 1/3 保持最高速喵
+        // 第 V 段喵（后 2/3 一直加速，到 t = total 时刚好到顶喵）
+        speed += pAccel5 * Math.max(0.0, Math.min(2.0 * third, t - third));
+        // 到顶后保持最高速喵
         return clampSpeed(speed);
     }
 
